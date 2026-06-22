@@ -1,0 +1,43 @@
+# Локальная копия — актуальный файл в папке osm-tiles/docker-compose.yaml
+services:
+  osm-import:
+    image: ${OSM_IMAGE:-REGISTRY/osm:1.0.0}/promuc/drones/osm:1.0.0
+    profiles: ["import"]
+    volumes:
+      - ./data/SanktPetersburg.osm.pbf:/data/region.osm.pbf:ro,Z
+      - osm-data:/data/database/
+      - osm-tiles:/data/tiles/
+    environment:
+      THREADS: "4"
+    shm_size: "1g"
+    command: import
+
+  osm-tiles:
+    image: ${OSM_IMAGE:-REGISTRY/osm:1.0.0}/promuc/drones/osm:1.0.0 #${OSM_IMAGE:-REGISTRY/osm:1.0.0}
+    restart: unless-stopped
+
+    volumes:
+      - osm-data:/data/database/
+      - osm-tiles:/data/tiles/
+    environment:
+      THREADS: "4"
+      ALLOW_CORS: enabled
+      UPDATES: disabled
+    shm_size: "1g"
+    command: run
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.osm.entrypoints=http, https"
+      - "traefik.http.routers.osm.rule=Host(`bg.${SERVICE_DOMAIN:-localhost}`)"
+      - "traefik.http.routers.osm.tls=true"
+      - "traefik.http.services.osm-service.loadbalancer.server.port=80"
+      - "traefik.http.routers.osm.service=osm-service"
+networks:
+  default:
+    external: true
+    name: proxy_backend
+
+
+volumes:
+  osm-data:
+  osm-tiles:
